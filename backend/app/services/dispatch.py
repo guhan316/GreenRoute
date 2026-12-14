@@ -1,3 +1,4 @@
+import asyncio
 import math
 from datetime import datetime, timedelta, timezone
 
@@ -167,15 +168,30 @@ async def solve_fleet_dispatch(request, graphhopper_api_key: str = '', demo_fall
             co2_kg = energy_quantity * factors[vehicle.fuel_type]
             emissions_basis = f'Estimated direct fuel CO2 using {vehicle.fuel_type.upper()} factor; Bharat Stage is not applied as an adjustment'
         route_geometry = []
-        route_duration_minutes = 0.0
         if routing_provider == 'graphhopper':
             route_nodes = route['nodes']
-            for start_node, end_node in zip(route_nodes, route_nodes[1:]):
-                if start_node == end_node:
-                    continue
-                segment = (await provider.calculate_routes(points[start_node], points[end_node]))[0]
-                route_geometry.extend(segment['coordinates'] if not route_geometry else segment['coordinates'][1:])
-                route_duration_minutes += segment['duration_minutes']
+            route_legs = [(start, end) for start, end in zip(route_nodes, route_nodes[1:]) if start != end]
+            geometry_semaphore = asyncio.Semaphore(4)
+
+            async def fetch_leg_geometry(start_node, end_node):
+                async with geometry_semaphore:
+                    segments = await provider.calculate_routes(points[start_node], points[end_node])
+                    if not segments or not segments[0].get('coordinates'):
+                        raise ValueError('GraphHopper returned no geometry for a dispatch leg')
+                    return segments[0]['coordinates']
+
+            # The matrix already supplies the ETA used by the solver. Fetch only
+            # display geometry here, with bounded concurrency and a fail-soft path
+            # so a geometry hiccup does not discard a valid dispatch assignment.
+            try:
+                leg_geometries = await asyncio.wait_for(
+                    asyncio.gather(*(fetch_leg_geometry(start, end) for start, end in route_legs)),
+                    timeout=25,
+                )
+                for coordinates in leg_geometries:
+                    route_geometry.extend(coordinates if not route_geometry else coordinates[1:])
+            except Exception:
+                route_geometry = []
         assignments.append({
             'vehicle_id': vehicle.vehicle_id,
             'vehicle_label': vehicle.label,
@@ -189,7 +205,7 @@ async def solve_fleet_dispatch(request, graphhopper_api_key: str = '', demo_fall
             'estimated_fuel_cost': round(fuel_cost, 2) if fuel_cost is not None else None,
             'estimated_co2_kg': round(co2_kg, 2) if co2_kg is not None else None,
             'emissions_basis': emissions_basis,
-            'estimated_drive_minutes': round(route_duration_minutes, 1) if routing_provider == 'graphhopper' else round(sum((duration_matrix[a][b] for a, b in zip(route['nodes'], route['nodes'][1:])), 0) / 60, 1) if duration_matrix else None,
+            'estimated_drive_minutes': round(sum((duration_matrix[a][b] for a, b in zip(route['nodes'], route['nodes'][1:])), 0) / 60, 1) if duration_matrix else None,
             'route_geometry': route_geometry if route_geometry else None,
             'order_count': len(route_orders),
             'orders': [{
