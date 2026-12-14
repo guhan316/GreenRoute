@@ -141,14 +141,14 @@ class DispatchSolverTests(unittest.TestCase):
 
     def test_higher_priority_order_is_scheduled_before_lower_priority_when_distance_ties(self):
         distance = [
-            [0, 1000, 2000],
+            [0, 1000, 1000],
             [1000, 0, 1000],
-            [2000, 1000, 0],
+            [1000, 1000, 0],
         ]
         duration = [
-            [0, 60, 120],
+            [0, 60, 60],
             [60, 0, 60],
-            [120, 60, 0],
+            [60, 60, 0],
         ]
         result = solve_capacitated_vrp(
             distance,
