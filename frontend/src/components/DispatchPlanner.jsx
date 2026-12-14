@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import LocationSearch from './LocationSearch.jsx'
+import FleetDispatchMap from './FleetDispatchMap.jsx'
 import { optimizeDispatch } from '../lib/api.js'
 
 const newOrder = (index) => ({
@@ -205,6 +206,7 @@ export default function DispatchPlanner({ hidden = false }) {
 
     {result && <section className="dispatch-results">
       <div className="dispatch-result-head"><div><span>OR-TOOLS DISPATCH PLAN · {String(result.routing_provider || 'unknown').toUpperCase()}</span><h2>{result.assigned_order_count} orders · {result.total_distance_km_estimate} km estimated</h2><small>{result.distance_method}</small><p>Estimated fleet cost: {result.estimated_fleet_cost == null ? 'Not configured' : `₹${Number(result.estimated_fleet_cost).toLocaleString('en-IN')}`} · Estimated CO₂: {result.estimated_fleet_co2_kg == null ? 'Not configured' : `${result.estimated_fleet_co2_kg} kg`}</p><small>{result.cost_emissions_note}</small></div><div><b>{result.fleet_utilization_pct}%</b><small>fleet utilisation</small></div></div>
+      <FleetDispatchMap assignments={result.assignments} depot={result.depot} />
       <div className="assignment-grid">
         {result.assignments.map(assignment => <article key={assignment.vehicle_id} className={assignment.order_count ? 'assignment-card active' : 'assignment-card'}>
           <div className="assignment-title"><div><span>{assignment.vehicle_id}</span><strong>{assignment.vehicle_label}</strong><small>{assignment.driver || 'Driver not assigned'}</small></div><b>{assignment.utilization_pct}%</b></div>
