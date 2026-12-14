@@ -22,6 +22,14 @@ const newVehicle = (index) => ({
   driver: '',
   capacity_kg: '',
   available: true,
+  driver_shift_start: '',
+  driver_shift_end: '',
+  compatible_cargo_types: ['general', 'medical', 'refrigerated', 'fragile', 'bulk'],
+  fuel_type: '',
+  fuel_efficiency_km_per_unit: '',
+  energy_consumption_kwh_per_km: '',
+  fuel_price_per_unit: 92.5,
+  electricity_price_per_kwh: 8,
 })
 
 function toUtcIso(value) {
@@ -87,6 +95,14 @@ export default function DispatchPlanner({ hidden = false }) {
         vehicles: readyVehicles.map(vehicle => ({
           ...vehicle,
           capacity_kg: Number(vehicle.capacity_kg),
+          driver_shift_start: toUtcIso(vehicle.driver_shift_start),
+          driver_shift_end: toUtcIso(vehicle.driver_shift_end),
+          compatible_cargo_types: vehicle.compatible_cargo_types,
+          fuel_type: vehicle.fuel_type || null,
+          fuel_efficiency_km_per_unit: vehicle.fuel_efficiency_km_per_unit ? Number(vehicle.fuel_efficiency_km_per_unit) : null,
+          energy_consumption_kwh_per_km: vehicle.energy_consumption_kwh_per_km ? Number(vehicle.energy_consumption_kwh_per_km) : null,
+          fuel_price_per_unit: Number(vehicle.fuel_price_per_unit || 92.5),
+          electricity_price_per_kwh: Number(vehicle.electricity_price_per_kwh || 8),
         })),
       })
       setResult(data)
@@ -151,6 +167,30 @@ export default function DispatchPlanner({ hidden = false }) {
                 <label>Driver<input value={vehicle.driver} onChange={e => patchVehicle(index, { driver: e.target.value })} placeholder="Driver name" /></label>
                 <label>Payload capacity (kg)<input type="number" min="1" value={vehicle.capacity_kg} onChange={e => patchVehicle(index, { capacity_kg: e.target.value })} /></label>
               </div>
+              <div className="two-col">
+                <label>Driver shift starts<input type="datetime-local" value={vehicle.driver_shift_start || ''} onChange={e => patchVehicle(index, { driver_shift_start: e.target.value })} /></label>
+                <label>Driver shift ends<input type="datetime-local" value={vehicle.driver_shift_end || ''} onChange={e => patchVehicle(index, { driver_shift_end: e.target.value })} /></label>
+              </div>
+              <label>Compatible cargo types
+                <select multiple value={vehicle.compatible_cargo_types || []} onChange={e => patchVehicle(index, { compatible_cargo_types: Array.from(e.target.selectedOptions, option => option.value) })}>
+                  <option value="general">General</option><option value="medical">Medical</option><option value="refrigerated">Refrigerated</option><option value="fragile">Fragile</option><option value="bulk">Bulk</option>
+                </select>
+                <small>Use Ctrl (Windows) to select multiple categories. Empty selection allows no cargo.</small>
+              </label>
+              <div className="two-col">
+                <label>Energy type
+                  <select value={vehicle.fuel_type || ''} onChange={e => patchVehicle(index, { fuel_type: e.target.value })}>
+                    <option value="">Not configured</option><option value="diesel">Diesel</option><option value="petrol">Petrol</option><option value="cng">CNG</option><option value="lng">LNG</option><option value="electric">Electric</option>
+                  </select>
+                </label>
+                {vehicle.fuel_type === 'electric'
+                  ? <label>Consumption (kWh/km)<input type="number" min="0.01" step="0.01" value={vehicle.energy_consumption_kwh_per_km || ''} onChange={e => patchVehicle(index, { energy_consumption_kwh_per_km: e.target.value })} /></label>
+                  : <label>Efficiency (km/L or km/kg)<input type="number" min="0.1" step="0.1" value={vehicle.fuel_efficiency_km_per_unit || ''} onChange={e => patchVehicle(index, { fuel_efficiency_km_per_unit: e.target.value })} /></label>}
+              </div>
+              {vehicle.fuel_type && <div className="two-col">
+                <label>Fuel price (₹/unit)<input type="number" min="0.1" step="0.1" value={vehicle.fuel_price_per_unit} onChange={e => patchVehicle(index, { fuel_price_per_unit: e.target.value })} /></label>
+                <label>Electricity price (₹/kWh)<input type="number" min="0.1" step="0.1" value={vehicle.electricity_price_per_kwh} onChange={e => patchVehicle(index, { electricity_price_per_kwh: e.target.value })} /></label>
+              </div>}
               {vehicles.length > 1 && <button className="remove-row" type="button" onClick={() => setVehicles(current => current.filter((_, i) => i !== index))}>Remove vehicle</button>}
             </article>)}
           </div>
@@ -164,13 +204,13 @@ export default function DispatchPlanner({ hidden = false }) {
     </form>
 
     {result && <section className="dispatch-results">
-      <div className="dispatch-result-head"><div><span>OR-TOOLS DISPATCH PLAN · {String(result.routing_provider || 'unknown').toUpperCase()}</span><h2>{result.assigned_order_count} orders · {result.total_distance_km_estimate} km estimated</h2><small>{result.distance_method}</small></div><div><b>{result.fleet_utilization_pct}%</b><small>fleet utilisation</small></div></div>
+      <div className="dispatch-result-head"><div><span>OR-TOOLS DISPATCH PLAN · {String(result.routing_provider || 'unknown').toUpperCase()}</span><h2>{result.assigned_order_count} orders · {result.total_distance_km_estimate} km estimated</h2><small>{result.distance_method}</small><p>Estimated fleet cost: {result.estimated_fleet_cost == null ? 'Not configured' : `₹${Number(result.estimated_fleet_cost).toLocaleString('en-IN')}`} · Estimated CO₂: {result.estimated_fleet_co2_kg == null ? 'Not configured' : `${result.estimated_fleet_co2_kg} kg`}</p><small>{result.cost_emissions_note}</small></div><div><b>{result.fleet_utilization_pct}%</b><small>fleet utilisation</small></div></div>
       <div className="assignment-grid">
         {result.assignments.map(assignment => <article key={assignment.vehicle_id} className={assignment.order_count ? 'assignment-card active' : 'assignment-card'}>
           <div className="assignment-title"><div><span>{assignment.vehicle_id}</span><strong>{assignment.vehicle_label}</strong><small>{assignment.driver || 'Driver not assigned'}</small></div><b>{assignment.utilization_pct}%</b></div>
           <div className="assignment-metrics"><span><small>LOAD</small><b>{Math.round(assignment.load_kg).toLocaleString('en-IN')} / {Math.round(assignment.capacity_kg).toLocaleString('en-IN')} kg</b></span><span><small>ORDERS</small><b>{assignment.order_count}</b></span><span><small>DISTANCE</small><b>{assignment.distance_km_estimate} km</b></span>{assignment.estimated_drive_minutes != null && <span><small>DRIVING</small><b>{assignment.estimated_drive_minutes} min</b></span>}</div>
           <p className="dispatch-help">{assignment.route_geometry?.length ? `Provider route geometry: ${assignment.route_geometry.length} road points. ` : ''}Estimated arrivals: {assignment.orders.map(order => `${order.order_id} · ${new Date(order.planned_arrival_time).toLocaleString()}`).join(' | ')}</p>
-          {assignment.order_count ? <ol>{assignment.orders.map(order => <li key={order.order_id}><div><strong>{order.order_id} · {order.customer}</strong><small>{order.place.label} · {order.weight_kg} kg · P{order.priority}{order.deadline ? ` · due ${order.deadline.replace('T',' ')}` : ''}</small></div></li>)}</ol> : <p className="unused-vehicle">No orders assigned — retained as spare capacity.</p>}
+          {assignment.order_count ? <ol>{assignment.orders.map(order => <li key={order.order_id}><div><strong>{order.order_id} · {order.customer}</strong><small>{order.place.label} · {order.weight_kg} kg · P{order.priority} · {order.deadline_met ? 'On time' : `Late by ${order.delay_minutes} min`}{order.deadline ? ` · due ${order.deadline.replace('T',' ')}` : ''}</small></div></li>)}</ol> : <p className="unused-vehicle">No orders assigned — retained as spare capacity.</p>}
         </article>)}
       </div>
     </section>}
