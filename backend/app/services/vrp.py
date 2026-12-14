@@ -67,7 +67,7 @@ def solve_capacitated_vrp(distance_matrix: list[list[int]], demands: list[int], 
                 continue
             if not allowed:
                 raise ValueError(f"No compatible available vehicle for delivery node {node}")
-            routing.SetAllowedVehiclesForIndex(tuple(int(vehicle_id) for vehicle_id in allowed), manager.NodeToIndex(node))
+            routing.SetAllowedVehiclesForIndex([int(vehicle_id) for vehicle_id in allowed], manager.NodeToIndex(node))
     if time_windows:
         if len(time_windows) != node_count:
             raise ValueError("time_windows length must equal distance matrix size")
