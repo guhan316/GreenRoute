@@ -139,3 +139,13 @@ class DispatchPlanRequest(BaseModel):
     planned_departure_time: str | None = Field(default=None, max_length=64)
     orders: list[DispatchOrder] = Field(min_length=1, max_length=25)
     vehicles: list[DispatchVehicle] = Field(min_length=1, max_length=10)
+
+    @model_validator(mode='after')
+    def validate_unique_dispatch_ids(self):
+        order_ids = [order.order_id.strip().casefold() for order in self.orders]
+        vehicle_ids = [vehicle.vehicle_id.strip().casefold() for vehicle in self.vehicles]
+        if len(order_ids) != len(set(order_ids)):
+            raise ValueError('Order IDs must be unique within a dispatch plan')
+        if len(vehicle_ids) != len(set(vehicle_ids)):
+            raise ValueError('Vehicle IDs must be unique within a dispatch plan')
+        return self
