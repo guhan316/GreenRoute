@@ -116,7 +116,7 @@ async def solve_fleet_dispatch(request, graphhopper_api_key: str = '', demo_fall
     vehicle_time_windows = []
     for vehicle in available:
         if not vehicle.driver_shift_start and not vehicle.driver_shift_end:
-            vehicle_time_windows.append((0, 0))
+            vehicle_time_windows.append((0, 7 * 24 * 60))
             continue
         shift_start = _parse_schedule_time(vehicle.driver_shift_start)
         shift_end = _parse_schedule_time(vehicle.driver_shift_end)
