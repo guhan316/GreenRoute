@@ -1,7 +1,7 @@
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
 
-def solve_capacitated_vrp(distance_matrix: list[list[int]], demands: list[int], capacities: list[int], depot: int = 0, time_windows: list[tuple[int, int]] | None = None, service_minutes: list[int] | None = None, travel_speed_kmph: float = 35.0, duration_matrix: list[list[int]] | None = None, vehicle_time_windows: list[tuple[int, int]] | None = None, allowed_vehicles_by_node: dict[int, list[int]] | None = None) -> dict:
+def solve_capacitated_vrp(distance_matrix: list[list[int]], demands: list[int], capacities: list[int], depot: int = 0, time_windows: list[tuple[int, int]] | None = None, service_minutes: list[int] | None = None, travel_speed_kmph: float = 35.0, duration_matrix: list[list[int]] | None = None, vehicle_time_windows: list[tuple[int, int]] | None = None, allowed_vehicles_by_node: dict[int, list[int]] | None = None, priority_weights_by_node: list[int] | None = None) -> dict:
     node_count = len(distance_matrix)
     if not node_count or any(len(row) != node_count for row in distance_matrix):
         raise ValueError("distance_matrix must be a non-empty square matrix")
@@ -78,6 +78,22 @@ def solve_capacitated_vrp(distance_matrix: list[list[int]], demands: list[int], 
                 continue
             index = manager.NodeToIndex(node)
             time_dimension.CumulVar(index).SetRange(int(earliest), int(latest))
+
+    # Add a soft arrival-time penalty for each delivery. Higher-priority orders
+    # receive a larger penalty for later arrival, while hard delivery windows remain
+    # feasibility constraints. Coefficient is scaled against distance arc costs (m).
+    if priority_weights_by_node is not None:
+        if len(priority_weights_by_node) != node_count:
+            raise ValueError("priority_weights_by_node length must equal distance matrix size")
+        for node, priority in enumerate(priority_weights_by_node):
+            if node == depot:
+                continue
+            priority = int(priority)
+            if priority < 1 or priority > 5:
+                raise ValueError(f"Priority for node {node} must be between 1 and 5")
+            time_dimension.SetCumulVarSoftUpperBound(
+                manager.NodeToIndex(node), 0, priority * 100
+            )
 
     search = pywrapcp.DefaultRoutingSearchParameters()
     search.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC
