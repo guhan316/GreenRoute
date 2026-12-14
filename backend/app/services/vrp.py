@@ -55,7 +55,7 @@ def solve_capacitated_vrp(distance_matrix: list[list[int]], demands: list[int], 
         for vehicle_id, (earliest_start, latest_end) in enumerate(vehicle_time_windows):
             if earliest_start < 0 or latest_end < earliest_start or latest_end > horizon_minutes:
                 raise ValueError(f"Invalid driver shift window for vehicle {vehicle_id}")
-            time_dimension.CumulVar(routing.Start(vehicle_id)).SetRange(int(earliest_start), int(latest_end))
+            time_dimension.CumulVar(routing.Start(vehicle_id)).SetRange(int(earliest_start), int(earliest_start))
             time_dimension.CumulVar(routing.End(vehicle_id)).SetRange(int(earliest_start), int(latest_end))
     else:
         # Preserve the original fixed-at-departure behavior for callers without shifts.
