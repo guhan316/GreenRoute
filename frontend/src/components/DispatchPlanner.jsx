@@ -80,8 +80,8 @@ export default function DispatchPlanner({ hidden = false }) {
   useEffect(() => { localStorage.setItem('greenroute-orders', JSON.stringify(orders)) }, [orders])
   useEffect(() => { localStorage.setItem('greenroute-fleet', JSON.stringify(vehicles)) }, [vehicles])
 
-  const readyOrders = useMemo(() => orders.filter(order => order.place && Number(order.weight_kg) > 0 && order.customer.trim()), [orders])
-  const readyVehicles = useMemo(() => vehicles.filter(vehicle => vehicle.available && Number(vehicle.capacity_kg) > 0 && vehicle.label.trim()), [vehicles])
+  const readyOrders = useMemo(() => orders.filter(order => order.place && Number(order.weight_kg) > 0 && String(order.customer || '').trim()), [orders])
+  const readyVehicles = useMemo(() => vehicles.filter(vehicle => vehicle.available && Number(vehicle.capacity_kg) > 0 && String(vehicle.label || '').trim()), [vehicles])
   const demand = readyOrders.reduce((sum, order) => sum + Number(order.weight_kg || 0), 0)
   const capacity = readyVehicles.reduce((sum, vehicle) => sum + Number(vehicle.capacity_kg || 0), 0)
 
