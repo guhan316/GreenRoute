@@ -1,0 +1,14 @@
+.fleet-map-panel{margin:18px 0 20px;padding:16px;background:#142129;border:1px solid #293940;border-radius:10px}
+.fleet-map-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:12px}
+.fleet-map-heading>div{display:grid;gap:3px}
+.fleet-map-heading strong{font-size:16px;color:#edf3f5}
+.fleet-map-heading small,.fleet-map-heading>span{font-size:12px;color:#94a7af}
+.fleet-map-heading>span{white-space:nowrap}
+.fleet-dispatch-map-wrap{position:relative;height:380px;overflow:hidden;border-radius:7px;background:#e8efe8}
+.fleet-dispatch-map{width:100%;height:100%;min-height:260px}
+.fleet-map-fallback{position:absolute;left:14px;right:14px;bottom:14px;padding:10px 12px;border-radius:7px;background:#101b22ed;border:1px solid #42565e;color:#c0cdd2;font-size:12px;pointer-events:none}
+.fleet-map-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;color:#b8c8ce;font-size:12px}
+.fleet-map-legend span{display:inline-flex;align-items:center;gap:6px}
+.fleet-map-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#39c693}
+.fleet-map-legend .fleet-depot-dot{background:#35df8a;border:1px solid #fff}
+@media(max-width:640px){.fleet-map-heading{align-items:flex-start;flex-direction:column}.fleet-dispatch-map-wrap{height:300px}}
