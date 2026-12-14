@@ -173,16 +173,35 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    Promise.all([getHealth(), getVehicleCatalog()]).then(([health, catalogData]) => {
-      setRoutingMode(health.routing_mode)
-      setVehicleCatalog(catalogData.vehicles || [])
-      setMessage(health.routing_mode === 'live'
-        ? 'Live mode ready — choose exact pickup and delivery points, then enter the actual shipment and vehicle details.'
-        : 'Demo mode ready — precise TomTom place search requires the live API key.')
-    }).catch(() => {
-      setRoutingMode('offline')
-      setMessage('Backend is offline. Start the GreenRoute API to search places and optimize routes.')
-    })
+    let active = true
+
+    getHealth()
+      .then((health) => {
+        if (!active) return
+        setRoutingMode(health.routing_mode || 'demo')
+        setMessage(health.routing_mode === 'live'
+          ? 'Live mode ready — choose exact pickup and delivery points, then enter the actual shipment and vehicle details.'
+          : 'Demo mode ready — precise TomTom place search requires the live API key.')
+      })
+      .catch(() => {
+        if (!active) return
+        setRoutingMode('offline')
+        setMessage('Backend is offline. Check the API connection and try refreshing the page.')
+      })
+
+    getVehicleCatalog()
+      .then((catalogData) => {
+        if (active) setVehicleCatalog(catalogData.vehicles || [])
+      })
+      .catch((error) => {
+        if (!active) return
+        setVehicleCatalog([])
+        setMessage((current) => current.startsWith('Backend is offline')
+          ? current
+          : `Vehicle catalogue unavailable: ${error.message}. You can still choose Other / Custom.`)
+      })
+
+    return () => { active = false }
   }, [])
 
   useEffect(() => {
