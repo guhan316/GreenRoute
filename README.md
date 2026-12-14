@@ -61,7 +61,7 @@ Use Python 3.12 or a compatible supported Python version.
 cd backend
 python -m venv .venv
 # Windows:
-.venv\\Scripts\\activate
+.venv\Scripts\activate
 # macOS/Linux:
 source .venv/bin/activate
 pip install -r requirements.txt
