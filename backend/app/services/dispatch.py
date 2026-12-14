@@ -135,6 +135,7 @@ async def solve_fleet_dispatch(request, graphhopper_api_key: str = '', demo_fall
         service_minutes=service_minutes, duration_matrix=duration_matrix,
         vehicle_time_windows=vehicle_time_windows,
         allowed_vehicles_by_node=allowed_vehicles_by_node,
+        priority_weights_by_node=[0, *[order.priority for order in active_orders]],
     )
 
     assignments = []
