@@ -70,6 +70,65 @@ class DispatchSolverTests(unittest.TestCase):
         order = next(order for route in result['assignments'] for order in route['orders'])
         self.assertGreaterEqual(order['planned_arrival_time'], '2026-10-23T12:20:00Z')
 
+    def test_cargo_compatibility_is_enforced(self):
+        payload = {
+            **PAYLOAD,
+            'vehicles': [
+                {**PAYLOAD['vehicles'][0], 'capacity_kg': 3000, 'compatible_cargo_types': ['general']},
+                {**PAYLOAD['vehicles'][1], 'capacity_kg': 3000, 'compatible_cargo_types': ['general']},
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "No available vehicle is compatible with cargo type 'medical'"):
+            asyncio.run(solve_fleet_dispatch(DispatchPlanRequest(**payload)))
+
+    def test_driver_shift_limits_route_completion(self):
+        payload = {
+            **PAYLOAD,
+            'planned_departure_time': '2026-10-23T12:00:00Z',
+            'orders': [{**PAYLOAD['orders'][0], 'deadline': '2026-10-23T16:00:00Z'}],
+            'vehicles': [{
+                **PAYLOAD['vehicles'][0],
+                'capacity_kg': 3000,
+                'driver_shift_start': '2026-10-23T12:30:00Z',
+                'driver_shift_end': '2026-10-23T12:31:00Z',
+            }],
+        }
+        with self.assertRaisesRegex(ValueError, 'No feasible VRP solution'):
+            asyncio.run(solve_fleet_dispatch(DispatchPlanRequest(**payload)))
+
+    def test_vehicle_emissions_and_cost_are_reported_when_efficiency_is_configured(self):
+        payload = {
+            **PAYLOAD,
+            'vehicles': [
+                {**PAYLOAD['vehicles'][0], 'capacity_kg': 3000, 'fuel_type': 'diesel', 'fuel_efficiency_km_per_unit': 10, 'fuel_price_per_unit': 90},
+            ],
+            'orders': [PAYLOAD['orders'][0]],
+        }
+        result = asyncio.run(solve_fleet_dispatch(DispatchPlanRequest(**payload)))
+        assignment = next(item for item in result['assignments'] if item['order_count'])
+        self.assertGreater(assignment['estimated_fuel_cost'], 0)
+        self.assertGreater(assignment['estimated_co2_kg'], 0)
+        self.assertGreater(result['estimated_fleet_cost'], 0)
+        self.assertGreater(result['estimated_fleet_co2_kg'], 0)
+
+    def test_electric_vehicle_uses_grid_emissions_factor(self):
+        payload = {
+            **PAYLOAD,
+            'vehicles': [{
+                **PAYLOAD['vehicles'][0],
+                'capacity_kg': 3000,
+                'fuel_type': 'electric',
+                'energy_consumption_kwh_per_km': 0.8,
+                'electricity_price_per_kwh': 8,
+            }],
+            'orders': [PAYLOAD['orders'][0]],
+        }
+        result = asyncio.run(solve_fleet_dispatch(DispatchPlanRequest(**payload)))
+        assignment = next(item for item in result['assignments'] if item['order_count'])
+        self.assertEqual(assignment['energy_unit'], 'kWh')
+        self.assertGreater(assignment['estimated_co2_kg'], 0)
+        self.assertIn('CEA FY 2022-23', assignment['emissions_basis'])
+
     def test_insufficient_capacity_is_rejected(self):
         payload = {**PAYLOAD, 'vehicles': [
             {**PAYLOAD['vehicles'][0], 'capacity_kg': 1000},
