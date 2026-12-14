@@ -37,6 +37,22 @@ function toUtcIso(value) {
   return value ? new Date(value).toISOString() : null
 }
 
+function nextRecordId(records, field, prefix, width) {
+  const used = new Set(records.map(record => String(record[field] || '').trim().toUpperCase()))
+  let number = 1
+  let candidate = `${prefix}-${String(number).padStart(width, '0')}`
+  while (used.has(candidate)) {
+    number += 1
+    candidate = `${prefix}-${String(number).padStart(width, '0')}`
+  }
+  return candidate
+}
+
+function hasDuplicateIds(records, field) {
+  const values = records.map(record => String(record[field] || '').trim().toLowerCase())
+  return values.some((value, index) => !value || values.indexOf(value) !== index)
+}
+
 function localDateTimeValue(date = new Date()) {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
   return local.toISOString().slice(0, 16)
@@ -77,6 +93,12 @@ export default function DispatchPlanner({ hidden = false }) {
     if (!depot) { setMessage('Select the depot from search results first.'); return }
     if (!readyOrders.length) { setMessage('Add at least one complete order with a confirmed destination.'); return }
     if (!readyVehicles.length) { setMessage('Add at least one available fleet vehicle with capacity.'); return }
+    const activeOrderCount = orders.filter(order => ['pending', 'assigned'].includes(order.status)).length
+    const availableVehicleCount = vehicles.filter(vehicle => vehicle.available).length
+    if (readyOrders.length !== activeOrderCount) { setMessage('Complete every pending or assigned order: customer, confirmed destination and positive weight are required.'); return }
+    if (readyVehicles.length !== availableVehicleCount) { setMessage('Complete every available vehicle: vehicle name and positive payload capacity are required.'); return }
+    if (hasDuplicateIds(readyOrders, 'order_id')) { setMessage('Every active order must have a unique, non-empty Order ID.'); return }
+    if (hasDuplicateIds(readyVehicles, 'vehicle_id')) { setMessage('Every available vehicle must have a unique, non-empty Vehicle ID.'); return }
     if (demand > capacity) { setMessage(`Fleet capacity is short by ${Math.round(demand - capacity).toLocaleString('en-IN')} kg.`); return }
 
     setBusy(true)
@@ -128,7 +150,7 @@ export default function DispatchPlanner({ hidden = false }) {
     <form onSubmit={runDispatch}>
       <div className="dispatch-grid">
         <section className="dispatch-panel">
-          <div className="dispatch-panel-head"><div><span>01</span><h2>Orders</h2></div><button type="button" onClick={() => setOrders(current => [...current, newOrder(current.length)])}>+ Add order</button></div>
+          <div className="dispatch-panel-head"><div><span>01</span><h2>Orders</h2></div><button type="button" onClick={() => setOrders(current => [...current, { ...newOrder(current.length), order_id: nextRecordId(current, 'order_id', 'ORD', 3) }])}>+ Add order</button></div>
           <LocationSearch label="Dispatch depot" text={depotText} selected={depot} onTextChange={value => { setDepotText(value); setDepot(null); setResult(null) }} onSelect={place => { setDepot(place); setDepotText(place.address || place.label); setResult(null) }} placeholder="Search warehouse or depot…" />
           <label>Planned departure time<input type="datetime-local" value={plannedDeparture} onChange={event => setPlannedDeparture(event.target.value)} required /><small>All delivery windows are evaluated against this departure time.</small></label>
           <div className="dispatch-list">
@@ -155,7 +177,7 @@ export default function DispatchPlanner({ hidden = false }) {
         </section>
 
         <section className="dispatch-panel">
-          <div className="dispatch-panel-head"><div><span>02</span><h2>Fleet</h2></div><button type="button" onClick={() => setVehicles(current => [...current, newVehicle(current.length)])}>+ Add vehicle</button></div>
+          <div className="dispatch-panel-head"><div><span>02</span><h2>Fleet</h2></div><button type="button" onClick={() => setVehicles(current => [...current, { ...newVehicle(current.length), vehicle_id: nextRecordId(current, 'vehicle_id', 'VEH', 2) }])}>+ Add vehicle</button></div>
           <p className="dispatch-help">Only vehicles marked available are sent to the solver.</p>
           <div className="dispatch-list">
             {vehicles.map((vehicle, index) => <article className="fleet-row" key={vehicle.vehicle_id + index}>
