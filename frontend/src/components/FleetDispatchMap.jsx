@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './FleetDispatchMap.css'
 
-const ROUTE_COLORS = ['#35df8a', '#4c9dff', '#f4b84a', '#c28cff', '#ff8d75', '#54d4cf']
+const ROUTE_COLORS = ['#35df8a', '#4c9dff', '#f4b84a', '#c28cff', '#ff8d75', '#54d4cf', '#f06aa8', '#a7d65c', '#e39a45', '#8aa7ff']
 
 function safePopup(title, detail) {
   const wrapper = document.createElement('div')
@@ -13,7 +13,7 @@ function safePopup(title, detail) {
   return wrapper
 }
 
-export default function FleetDispatchMap({ assignments = [], depot }) {
+export default function FleetDispatchMap({ assignments = [], depot, routingProvider }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const layerRef = useRef(null)
@@ -117,7 +117,7 @@ export default function FleetDispatchMap({ assignments = [], depot }) {
       <div className="fleet-dispatch-map-wrap">
         <div ref={containerRef} className="fleet-dispatch-map" />
         {mapError && <div className="fleet-map-fallback" role="status">{mapError}</div>}
-        {!mapError && !hasRoadGeometry && <div className="fleet-map-fallback" role="note">Road geometry is unavailable in demo mode. Configure GRAPHOPPER_API_KEY to display provider-routed fleet paths.</div>}
+        {!mapError && !hasRoadGeometry && <div className="fleet-map-fallback" role="note">{routingProvider === 'distance-proxy-demo' ? 'Demo mode is using stop locations only. Configure GRAPHOPPER_API_KEY to display provider-routed fleet paths.' : 'Provider road geometry could not be loaded for this result. Dispatch assignments and matrix-based ETA are still available.'}</div>}
       </div>
       <div className="fleet-map-legend">
         <span><i className="fleet-depot-dot" />Depot</span>
