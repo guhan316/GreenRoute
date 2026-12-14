@@ -24,6 +24,22 @@ PAYLOAD = {
 
 
 class DispatchSolverTests(unittest.TestCase):
+    def test_duplicate_order_ids_are_rejected(self):
+        payload = {**PAYLOAD, 'orders': [
+            PAYLOAD['orders'][0],
+            {**PAYLOAD['orders'][1], 'order_id': ' ord-001 '},
+        ]}
+        with self.assertRaisesRegex(ValueError, 'Order IDs must be unique'):
+            DispatchPlanRequest(**payload)
+
+    def test_duplicate_vehicle_ids_are_rejected(self):
+        payload = {**PAYLOAD, 'vehicles': [
+            PAYLOAD['vehicles'][0],
+            {**PAYLOAD['vehicles'][1], 'vehicle_id': ' veh-01 '},
+        ]}
+        with self.assertRaisesRegex(ValueError, 'Vehicle IDs must be unique'):
+            DispatchPlanRequest(**payload)
+
     def test_orders_are_assigned_once_within_capacity(self):
         result = asyncio.run(solve_fleet_dispatch(DispatchPlanRequest(**PAYLOAD)))
         assigned = [order['order_id'] for route in result['assignments'] for order in route['orders']]

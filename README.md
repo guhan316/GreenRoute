@@ -1,86 +1,158 @@
 # GreenRoute
 
-GreenRoute is a multi-objective logistics optimization platform for Indian road logistics. It combines real road-route candidates with vehicle/load-aware fuel and carbon estimation to recommend three decision-oriented routes:
+GreenRoute is a web-based, multi-objective logistics planning and fleet dispatch platform for Indian road logistics. It compares routes using travel time, estimated operating cost, and estimated CO₂ emissions, and supports delivery planning across multiple vehicles.
 
-- **Fastest** — minimizes estimated travel time.
-- **Balanced** — balances travel time, fuel cost, and CO₂ emissions.
-- **Greenest** — minimizes CO₂ emissions, with fuel cost as a secondary preference.
+## Core capabilities
 
-## Experience direction
+### Single-trip route planning
+- Compare **Fastest**, **Balanced**, and **Greenest** recommendations.
+- Score routes using travel time, fuel/electricity cost, and estimated CO₂.
+- Adjust the Balanced objective weights.
+- Search Indian addresses and landmarks with TomTom, or pin exact coordinates on the map.
+- Show road alternatives and route geometry from the configured provider.
+- Use TomTom traffic-aware routing when configured, with GraphHopper real-road routing as a fallback.
+- For trips departing now, refresh traffic-aware results periodically when the TomTom provider is available.
 
-GreenRoute is intentionally a **3D-enhanced interactive web app**, not a plain admin dashboard. The frontend uses React Three Fiber for a lightweight logistics scene and Leaflet for the operational route map. Forms and analytics remain conventional and readable so the 3D layer improves the experience without reducing usability.
+### Multi-stop delivery planning
+- Plan a depot and up to 12 delivery stops.
+- Reorder stops, set delivery weights, and optionally return to the depot.
+- Compare whole-trip strategies and inspect route legs on the map.
+- Enforce the selected vehicle's payload capacity.
 
-## Stack
+### Multi-fleet dispatch
+- Manage up to 25 delivery orders and 10 vehicles in one optimization request.
+- Assign orders to vehicles using Google OR-Tools CVRP.
+- Enforce payload capacity, cargo compatibility, earliest delivery times, hard deadlines, driver shifts, and service duration.
+- Use a GraphHopper road distance/time matrix when `GRAPHOPPER_API_KEY` is configured.
+- Report planned arrival times, deadline status, vehicle utilization, estimated energy cost, and estimated CO₂.
+- Display provider-returned route geometry on the fleet map when it is available.
+- Keep draft orders and fleet records in the current browser's local storage. They are not yet synchronized across accounts or devices.
 
-- React 19 + Vite
-- Three.js + React Three Fiber + Drei
-- Leaflet + OpenStreetMap base tiles
-- FastAPI + Python
-- TomTom live-traffic routing as the primary provider for current trips
-- GraphHopper Directions API as the real-road fallback
-- TomTom search/reverse-geocoding for exact place selection
-- Google OR-Tools (multi-vehicle CVRP dispatch optimizer)
-- PostgreSQL + PostGIS schema (Supabase-ready)
+### Accounts and trip history
+- Supabase magic-link authentication.
+- Save and delete optimized trips.
+- View trip history and a sustainability dashboard.
+- Cloud history requires valid Supabase configuration and the relevant database policies/schema.
+
+## Technology
+
+- **Frontend:** React 19, Vite, Leaflet, OpenStreetMap tiles.
+- **Backend:** Python, FastAPI, Pydantic.
+- **Optimization:** Google OR-Tools.
+- **Routing:** TomTom (traffic-aware routing and place search), GraphHopper (real-road fallback and fleet distance/time matrix).
+- **Authentication and history:** Supabase Auth and PostgREST-backed persistence.
 
 ## Repository layout
 
 ```text
-frontend/     React + 3D experience + Leaflet route map
-backend/      FastAPI + GraphHopper/TomTom + carbon/fuel scoring + OR-Tools
-database/     PostgreSQL/PostGIS schema
+frontend/       React + Vite web application
+backend/        FastAPI, routing, scoring, carbon estimates, OR-Tools dispatch
+database/       SQL schema and database setup
+.github/        CI workflow
 ```
 
-## Routing modes
+## Local setup
 
-GreenRoute keeps a credential-free development mode while preferring real road routing whenever a provider is configured:
+### 1. Backend
 
-- **Demo mode:** used when no routing provider key is configured. It generates clearly labelled synthetic candidate routes so the complete UI, scoring and carbon workflow can be tested.
-- **Live traffic mode:** when `TOMTOM_API_KEY` is configured, TomTom supplies traffic-aware route candidates, ETA and traffic-delay values. For trips departing now, the frontend can automatically re-check the route every 60 seconds and switch the selected strategy when current traffic makes another road preferable.
-- **GraphHopper fallback:** if TomTom traffic routing is temporarily unavailable and `GRAPHOPPER_API_KEY` is configured, GreenRoute falls back to real OpenStreetMap-based road geometry and ETA. Fallback results are clearly treated as non-live-traffic-aware.
-
-Synthetic demo routes must not be interpreted as real roads or traffic measurements. GraphHopper ETA must not be described as live-traffic data unless a traffic-aware source is explicitly used.
-
-## Run locally
-
-### Backend
+Use Python 3.12 or a compatible supported Python version.
 
 ```bash
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
+# Windows:
+.venv\Scripts\activate
+# macOS/Linux:
+source .venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env  # Windows
+```
+
+Copy `.env.example` to `.env` and configure the providers you intend to use:
+
+```env
+TOMTOM_API_KEY=
+GRAPHOPPER_API_KEY=
+CORS_ORIGINS=http://localhost:5173
+DEMO_FALLBACK_ENABLED=true
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=
+```
+
+Start the API:
+
+```bash
 uvicorn app.main:app --reload
 ```
 
-The default `.env.example` can start in demo mode. Add TomTom for live-traffic routing/search and GraphHopper for resilient real-road fallback:
+The API is available at `http://localhost:8000`; interactive API documentation is at `http://localhost:8000/docs`.
 
-```env
-GRAPHOPPER_API_KEY=your_graphhopper_key_here
-TOMTOM_API_KEY=your_optional_tomtom_key_here
-CORS_ORIGINS=http://localhost:5173
-DEMO_FALLBACK_ENABLED=true
-```
+### 2. Frontend
 
-### Frontend
+In a second terminal:
 
 ```bash
 cd frontend
 npm install
-copy .env.example .env  # Windows
+```
+
+Copy `.env.example` to `.env`:
+
+```env
+VITE_API_BASE_URL=http://localhost:8000
+VITE_SUPABASE_URL=
+VITE_SUPABASE_PUBLISHABLE_KEY=
+```
+
+Start the web app:
+
+```bash
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal. The map is rendered with Leaflet and OpenStreetMap tiles, while route geometry comes from the backend routing provider.
+Open the Vite URL shown in the terminal.
+
+## Production configuration
+
+Configure secrets in the hosting provider's environment-variable settings; do not commit provider API keys.
+
+### Backend environment
+- `TOMTOM_API_KEY`: enables TomTom place search and traffic-aware single-trip routing.
+- `GRAPHOPPER_API_KEY`: enables real-road fallback routing and the multi-fleet road distance/time matrix.
+- `CORS_ORIGINS`: comma-separated exact frontend origins, including the production domain and any required preview domain.
+- `DEMO_FALLBACK_ENABLED`: controls whether synthetic/proxy demo behavior is allowed when real routing credentials are unavailable.
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`: used by the backend persistence and vehicle-catalog clients.
+
+### Frontend environment
+- `VITE_API_BASE_URL`: deployed FastAPI base URL.
+- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`: Supabase browser client configuration.
+
+After changing environment variables, redeploy the affected Vercel project. A deployment marked Ready confirms that the build/deployment completed; it does not by itself prove every provider, auth flow, or browser workflow works end to end.
+
+## API overview
+
+- `GET /health` — provider and service configuration status.
+- `GET /api/vehicles` — built-in vehicle profiles.
+- `GET /api/vehicle-catalog` — vehicle catalog.
+- `GET /api/places/search` and `GET /api/places/reverse` — place search and reverse geocoding.
+- `POST /api/routes/optimize` — single-trip route comparison.
+- `POST /api/routes/multi-stop` — multi-stop delivery planning.
+- `POST /api/dispatch/optimize` — multi-vehicle dispatch optimization.
+- `POST /api/history/save`, `GET /api/history`, `DELETE /api/history/{run_id}` — authenticated trip history.
+- `GET /api/dashboard` — authenticated sustainability dashboard.
 
 ## Verification
 
-GitHub Actions runs two checks on `main` and `develop`:
+GitHub Actions runs:
+1. Backend unit and API tests with demo-mode configuration.
+2. A frontend production build.
 
-1. Backend unit/integration tests, including routing-provider and end-to-end optimization coverage.
-2. A production Vite build for the React/3D frontend.
+These automated checks do not replace live acceptance testing with real routing credentials and a production browser session.
 
-## Current milestone
+## Known limitations and interpretation
 
-**Fleet dispatch milestone:** GreenRoute now includes an Orders + Fleet workspace that accepts delivery orders, customer destinations, shipment weights, priorities, deadlines, cargo types, vehicle/driver records, payload capacities and availability. Google OR-Tools automatically assigns eligible orders to available vehicles and optimizes each vehicle's visit sequence under capacity constraints. The result reports per-vehicle load/utilisation, order sequence and estimated fleet distance. Existing route planning, multi-stop planning, GraphHopper/TomTom routing, carbon scoring and Supabase trip history remain available.
+- Without `GRAPHOPPER_API_KEY`, multi-fleet assignment uses a clearly labelled great-circle distance proxy and estimated travel time; it is not a road-distance or road-ETA result.
+- Fleet dispatch uses the latest matrix fetched for that request. It does not continuously monitor traffic or automatically re-optimize an active fleet. TomTom live-traffic refresh applies to the separate single-trip planner.
+- EV battery range, state of charge, charging locations, and charging-stop scheduling are not modeled.
+- Cost and CO₂ values are estimates based on the entered vehicle efficiency and energy prices. They do not include payload-dependent consumption, upstream fuel emissions, charging losses, vehicle manufacturing, or certified vehicle-specific factors. EV electricity emissions use the documented CEA FY 2022–23 grid factor currently configured in the dispatch calculation.
+- Browser-local order/fleet drafts are not cloud-synced.
+- Synthetic demo routes and distance proxies must never be presented as measured road distances, real ETAs, or live-traffic observations.

@@ -8,12 +8,6 @@ import { planMultiStop } from '../lib/api.js'
 import './MultiStopPlanner.css'
 
 const blank = () => ({ id: crypto.randomUUID(), text: '', place: null, weight: 100 })
-const examples = {
-  'Tamil Nadu coast': [['Chennai',13.0827,80.2707],['Tambaram',12.9249,80.1],['Chengalpattu',12.6819,79.9888],['Puducherry',11.9416,79.8083],['Cuddalore',11.748,79.7714]],
-  'Western Tamil Nadu': [['Coimbatore',11.0168,76.9558],['Tiruppur',11.1085,77.3411],['Erode',11.341,77.7172]],
-  'Karnataka': [['Bengaluru',12.9716,77.5946],['Ramanagara',12.7159,77.281],['Mandya',12.5218,76.8951],['Mysuru',12.2958,76.6394]],
-}
-const placeFor = ([label,lat,lon]) => ({label,lat,lon})
 export default function MultiStopPlanner({ vehicle: initialVehicle, catalog, hidden }) {
   const [depot, setDepot] = useState({text:'', place:null})
   const [stops, setStops] = useState([blank(), blank()])
@@ -44,11 +38,6 @@ export default function MultiStopPlanner({ vehicle: initialVehicle, catalog, hid
     try {setResult(await planMultiStop({depot:depot.place,stops:stops.map(s=>({place:s.place,weight_kg:Number(s.weight)})),return_to_depot:roundTrip,vehicle_type:'lcv',...(useVehicle?{vehicle}:{}),fuel_price_per_litre:useVehicle&&vehicle.fuel_type==='electric'?1:Number(fuelPrice),electricity_price_per_kwh:Number(electricityPrice),objective_weights:weights}))}
     catch(err){setError(err.message)}finally{setBusy(false)}
   }
-  function loadExample(name) {
-    if (!examples[name]) return
-    const [pickup,...deliveries]=examples[name]
-    change(()=>{setDepot({text:pickup[0],place:placeFor(pickup)});setStops(deliveries.map(row=>({...blank(),text:row[0],place:placeFor(row)})))})
-  }
   function pinPlace(role,place) {
     if(busy)return
     if(role==='origin')change(()=>setDepot({text:place.label,place}))
@@ -58,7 +47,6 @@ export default function MultiStopPlanner({ vehicle: initialVehicle, catalog, hid
     <div className="multi-stop-layout">
       <form onSubmit={submit} className="multi-stop-form">
         <fieldset disabled={busy} className="itinerary-fields"><legend>Delivery itinerary</legend>
-          <label>Try an example<select defaultValue="" onChange={e=>{loadExample(e.target.value);e.target.value=''}}><option value="">Choose a sample itinerary</option>{Object.keys(examples).map(name=><option key={name}>{name}</option>)}</select></label>
           <p className="muted">Enter any Indian delivery address. Choose its search suggestion, or use the map to pin it.</p>
           <LocationSearch label="Depot / pickup" text={depot.text} selected={depot.place} onTextChange={text=>change(()=>setDepot({text,place:null}))} onSelect={place=>change(()=>setDepot({text:place.label,place}))} placeholder="Warehouse, city or pincode" />
           <ol className="delivery-stops">{stops.map((stop,index)=><li key={stop.id}>
