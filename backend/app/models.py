@@ -111,17 +111,10 @@ class DispatchVehicle(BaseModel):
     available: bool = True
     # When omitted, the vehicle is compatible with every cargo category.
     compatible_cargo_types: list[str] | None = None
-    # Optional ISO-8601 driver shift bounds, interpreted in the same timeline as planned_departure_time.
+    # Optional ISO-8601 driver shift bounds, interpreted against planned departure.
     driver_shift_start: str | None = Field(default=None, max_length=64)
     driver_shift_end: str | None = Field(default=None, max_length=64)
-    fuel_type: str | None = Field(default=None, pattern='^(diesel|petrol|cng|lng|electric)
-
-class DispatchPlanRequest(BaseModel):
-    depot: PlaceInput
-    planned_departure_time: str | None = Field(default=None, max_length=64)
-    orders: list[DispatchOrder] = Field(min_length=1, max_length=25)
-    vehicles: list[DispatchVehicle] = Field(min_length=1, max_length=10)
-)
+    fuel_type: str | None = Field(default=None, max_length=20)
     # km/L for liquid fuels, km/kg for CNG/LNG.
     fuel_efficiency_km_per_unit: float | None = Field(default=None, gt=0, le=100)
     energy_consumption_kwh_per_km: float | None = Field(default=None, gt=0, le=10)
@@ -130,6 +123,8 @@ class DispatchPlanRequest(BaseModel):
 
     @model_validator(mode='after')
     def validate_dispatch_vehicle_energy(self):
+        if self.fuel_type not in {None, 'diesel', 'petrol', 'cng', 'lng', 'electric'}:
+            raise ValueError('Unsupported dispatch vehicle fuel_type')
         if self.fuel_type == 'electric' and self.energy_consumption_kwh_per_km is None:
             raise ValueError('Electric dispatch vehicles require energy_consumption_kwh_per_km')
         if self.fuel_type in {'diesel', 'petrol', 'cng', 'lng'} and self.fuel_efficiency_km_per_unit is None:
