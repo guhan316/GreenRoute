@@ -97,6 +97,8 @@ class DispatchOrder(BaseModel):
     weight_kg: float = Field(gt=0, le=50000, allow_inf_nan=False)
     priority: int = Field(default=3, ge=1, le=5)
     deadline: str | None = Field(default=None, max_length=64)
+    earliest_delivery: str | None = Field(default=None, max_length=64)
+    service_minutes: int = Field(default=10, ge=0, le=240)
     cargo_type: str = Field(default='general', max_length=80)
     status: str = Field(default='pending', pattern='^(pending|assigned|in_transit|delivered)$')
 
@@ -107,9 +109,33 @@ class DispatchVehicle(BaseModel):
     driver: str | None = Field(default=None, max_length=120)
     capacity_kg: float = Field(gt=0, le=80000, allow_inf_nan=False)
     available: bool = True
+    # When omitted, the vehicle is compatible with every cargo category.
+    compatible_cargo_types: list[str] | None = None
+    # Optional ISO-8601 driver shift bounds, interpreted against planned departure.
+    driver_shift_start: str | None = Field(default=None, max_length=64)
+    driver_shift_end: str | None = Field(default=None, max_length=64)
+    fuel_type: str | None = Field(default=None, max_length=20)
+    # km/L for liquid fuels, km/kg for CNG/LNG.
+    fuel_efficiency_km_per_unit: float | None = Field(default=None, gt=0, le=100)
+    energy_consumption_kwh_per_km: float | None = Field(default=None, gt=0, le=10)
+    fuel_price_per_unit: float = Field(default=92.5, gt=0, le=500)
+    electricity_price_per_kwh: float = Field(default=8.0, gt=0, le=100)
+
+    @model_validator(mode='after')
+    def validate_dispatch_vehicle_energy(self):
+        if self.fuel_type not in {None, 'diesel', 'petrol', 'cng', 'lng', 'electric'}:
+            raise ValueError('Unsupported dispatch vehicle fuel_type')
+        if self.fuel_type == 'electric' and self.energy_consumption_kwh_per_km is None:
+            raise ValueError('Electric dispatch vehicles require energy_consumption_kwh_per_km')
+        if self.fuel_type in {'diesel', 'petrol', 'cng', 'lng'} and self.fuel_efficiency_km_per_unit is None:
+            raise ValueError('Combustion dispatch vehicles require fuel_efficiency_km_per_unit')
+        if bool(self.driver_shift_start) != bool(self.driver_shift_end):
+            raise ValueError('Provide both driver_shift_start and driver_shift_end, or neither')
+        return self
 
 
 class DispatchPlanRequest(BaseModel):
     depot: PlaceInput
+    planned_departure_time: str | None = Field(default=None, max_length=64)
     orders: list[DispatchOrder] = Field(min_length=1, max_length=25)
     vehicles: list[DispatchVehicle] = Field(min_length=1, max_length=10)
