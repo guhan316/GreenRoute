@@ -1,6 +1,15 @@
 .location-field .autocomplete-panel {
+  /* Keep suggestions in document flow so they push later form fields down. */
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  width: 100%;
+  box-sizing: border-box;
+  z-index: 2;
+  margin-top: 8px;
   padding: 6px;
-  max-height: 360px;
+  max-height: 260px;
   overflow-y: auto;
   border-radius: 16px;
   border: 1px solid rgba(173,255,211,.18);
