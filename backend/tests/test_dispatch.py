@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.models import DispatchPlanRequest
 from app.services.dispatch import solve_fleet_dispatch
+from app.services.vrp import solve_capacitated_vrp
 
 
 PAYLOAD = {
@@ -136,6 +137,28 @@ class DispatchSolverTests(unittest.TestCase):
         ]}
         with self.assertRaisesRegex(ValueError, 'Fleet capacity is insufficient'):
             asyncio.run(solve_fleet_dispatch(DispatchPlanRequest(**payload)))
+
+
+    def test_higher_priority_order_is_scheduled_before_lower_priority_when_distance_ties(self):
+        distance = [
+            [0, 1000, 2000],
+            [1000, 0, 1000],
+            [2000, 1000, 0],
+        ]
+        duration = [
+            [0, 60, 120],
+            [60, 0, 60],
+            [120, 60, 0],
+        ]
+        result = solve_capacitated_vrp(
+            distance,
+            [0, 1, 1],
+            [2],
+            duration_matrix=duration,
+            priority_weights_by_node=[0, 1, 5],
+        )
+        route = result["vehicle_routes"][0]["nodes"]
+        self.assertLess(route.index(2), route.index(1))
 
 
 class DispatchApiTests(unittest.TestCase):
