@@ -1,7 +1,7 @@
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 
 
-def solve_capacitated_vrp(distance_matrix: list[list[int]], demands: list[int], capacities: list[int], depot: int = 0, time_windows: list[tuple[int, int]] | None = None, service_minutes: list[int] | None = None, travel_speed_kmph: float = 35.0, duration_matrix: list[list[int]] | None = None) -> dict:
+def solve_capacitated_vrp(distance_matrix: list[list[int]], demands: list[int], capacities: list[int], depot: int = 0, time_windows: list[tuple[int, int]] | None = None, service_minutes: list[int] | None = None, travel_speed_kmph: float = 35.0, duration_matrix: list[list[int]] | None = None, vehicle_time_windows: list[tuple[int, int]] | None = None, allowed_vehicles_by_node: dict[int, list[int]] | None = None) -> dict:
     node_count = len(distance_matrix)
     if not node_count or any(len(row) != node_count for row in distance_matrix):
         raise ValueError("distance_matrix must be a non-empty square matrix")
@@ -47,8 +47,27 @@ def solve_capacitated_vrp(distance_matrix: list[list[int]], demands: list[int], 
 
     time_index = routing.RegisterTransitCallback(time_callback)
     horizon_minutes = 7 * 24 * 60
-    routing.AddDimension(time_index, horizon_minutes, horizon_minutes, True, "Time")
+    routing.AddDimension(time_index, horizon_minutes, horizon_minutes, False, "Time")
     time_dimension = routing.GetDimensionOrDie("Time")
+    if vehicle_time_windows is not None:
+        if len(vehicle_time_windows) != len(capacities):
+            raise ValueError("vehicle_time_windows length must equal vehicle count")
+        for vehicle_id, (earliest_start, latest_end) in enumerate(vehicle_time_windows):
+            if earliest_start < 0 or latest_end < earliest_start or latest_end > horizon_minutes:
+                raise ValueError(f"Invalid driver shift window for vehicle {vehicle_id}")
+            time_dimension.CumulVar(routing.Start(vehicle_id)).SetRange(int(earliest_start), int(latest_end))
+            time_dimension.CumulVar(routing.End(vehicle_id)).SetRange(int(earliest_start), int(latest_end))
+    else:
+        # Preserve the original fixed-at-departure behavior for callers without shifts.
+        for vehicle_id in range(len(capacities)):
+            time_dimension.CumulVar(routing.Start(vehicle_id)).SetRange(0, 0)
+    if allowed_vehicles_by_node:
+        for node, allowed in allowed_vehicles_by_node.items():
+            if node == depot:
+                continue
+            if not allowed:
+                raise ValueError(f"No compatible available vehicle for delivery node {node}")
+            routing.SetAllowedVehiclesForIndex(allowed, manager.NodeToIndex(node))
     if time_windows:
         if len(time_windows) != node_count:
             raise ValueError("time_windows length must equal distance matrix size")
